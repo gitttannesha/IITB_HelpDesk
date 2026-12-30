@@ -17,9 +17,9 @@
 
 **Where:** `frontend/src/App.jsx`, `TicketDetail.jsx`, `CreateTicket.jsx`, `index.css`.
 
-## 2. Other task: diagnosing the Frappe setup
+## 2.Diagnosing the Frappe setup
 
-**Representative prompt:** [add the message you sent, in your words]
+**Representative prompt:** Frappe setup fails with `tabSingles doesn't exist`, and resetting again has not helped. Find the actual cause instead of repeating the reset.
 
 **Problem:** setup failed with `tabSingles doesn't exist`, and repeated resets did not help.
 

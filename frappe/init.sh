@@ -9,7 +9,19 @@ else
     echo "Creating new bench..."
 fi
 
-bench init --skip-redis-config-generation frappe-bench --version version-15
+# Downloads can fail on a weak network: try 3 times, then stop
+retry() {
+    for attempt in 1 2 3; do
+        "$@" && return 0
+        echo "Attempt $attempt failed: $*"
+        sleep 10
+    done
+    echo "Giving up: $*"
+    exit 1
+}
+
+# A failed init leaves a broken folder, so remove it before each try
+retry bash -c 'rm -rf /home/frappe/frappe-bench && bench init --skip-redis-config-generation frappe-bench --version version-15'
 
 cd frappe-bench
 
@@ -23,19 +35,8 @@ bench set-redis-socketio-host redis://redis:6379
 sed -i '/redis/d' ./Procfile
 sed -i '/watch/d' ./Procfile
 
-# Downloads can fail on a weak network: try 3 times, then stop
-retry() {
-    for attempt in 1 2 3; do
-        "$@" && return 0
-        echo "Attempt $attempt failed: $*"
-        sleep 10
-    done
-    echo "Giving up: $*"
-    exit 1
-}
-
-retry bench get-app telephony
-retry bench get-app helpdesk --branch main
+retry bench get-app --overwrite telephony
+retry bench get-app --overwrite helpdesk --branch main
 
 printf '[client]\nskip-ssl\n' > /home/frappe/.my.cnf
 bench new-site helpdesk.localhost \
