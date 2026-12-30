@@ -88,7 +88,7 @@ frappe.get_doc({
     "doctype": "Campus Ticket History",
     "ticket": ticket.name,
     "from_status": old_status,
-    "to_status": "",
+    "to_status": "new_status",
     "resolution_note": note,
     "changed_at": frappe.utils.now_datetime(),
 }).insert()
