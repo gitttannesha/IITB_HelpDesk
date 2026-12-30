@@ -76,4 +76,13 @@ To stop Frappe, use `docker compose stop`. Avoid `down` and `down -v`: the site 
 No login, email, SLA or public deployment. The list shows at most 100 tickets.
 
 ## Versions tested
-To be filled in.
+| Component | Version |
+|---|---|
+| Frappe | 15.132.1 (`bbf0eab`) |
+| Helpdesk | 1.32.0 (`0503116`) |
+| Telephony | 0.0.1 |
+| MariaDB | 10.8 |
+| Node.js | 26.13.1 |
+| Python | 3.11.1 |
+
+`frappe/init.sh` follows moving branches, so a fresh install may get newer versions.

@@ -63,3 +63,41 @@ ensure(
         "permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1}],
     },
 )
+
+# Runs inside Frappe: status change + history row in one transaction
+STATUS_SCRIPT = """
+ticket_id = frappe.form_dict.get("ticket_id")
+new_status = frappe.form_dict.get("new_status")
+note = (frappe.form_dict.get("resolution_note") or "").strip()
+
+# Lock the ticket so two people cannot change it at the same time
+ticket = frappe.get_doc("HD Ticket", ticket_id, for_update=True)
+ticket.check_permission("write")
+old_status = ticket.status
+
+allowed = {"Open": "In Progress", "In Progress": "Resolved"}
+if allowed.get(old_status) != new_status:
+    frappe.throw("Invalid status change: " + old_status + " to " + str(new_status))
+if new_status == "Resolved" and not note:
+    frappe.throw("Resolution note is required")
+
+ticket.status = new_status
+ticket.save()
+
+frappe.get_doc({
+    "doctype": "Campus Ticket History",
+    "ticket": ticket.name,
+    "from_status": old_status,
+    "to_status": "",
+    "resolution_note": note,
+    "changed_at": frappe.utils.now_datetime(),
+}).insert()
+
+frappe.response["message"] = {"status": new_status}
+"""
+
+script = {"script_type": "API", "api_method": "campus_change_status", "script": STATUS_SCRIPT}
+ensure("Server Script", "campus_change_status", {"__newname": "campus_change_status", **script})
+# Also update it, so later edits to STATUS_SCRIPT reach Frappe
+client.put("/api/resource/Server Script/campus_change_status", json=script).raise_for_status()
+print("Updated: status script")

@@ -51,10 +51,15 @@ def frappe(method: str, path: str, **kwargs):
         raise HTTPException(502, "Cannot reach Frappe")
     if response.status_code == 404:
         raise HTTPException(404, "Not found")
+    if response.status_code in (409, 417):
+        print("Frappe refused:", response.text[:1000])
+        raise HTTPException(409, "Frappe refused the change. Reload the ticket and try again")
     if response.is_error:
         print("Frappe error:", response.status_code, response.text[:1000])
         raise HTTPException(502, "Frappe rejected the request")
-    return response.json()["data"]
+    body = response.json()
+    # Resource calls reply with "data", script calls reply with "message"
+    return body.get("data", body.get("message"))
 
 
 def to_html(text: str) -> str:
@@ -118,4 +123,45 @@ def get_ticket(ticket_id: Annotated[str, Path(pattern=r"^\d+$")]):
     doc = frappe("GET", f"{TICKETS}/{ticket_id}")
     if doc.get("ticket_type") not in CATEGORIES:
         raise HTTPException(404, "Not found")
-    return {**to_ticket(doc), "description": to_text(doc.get("description"))}
+    history = frappe(
+        "GET",
+        "/api/resource/Campus Ticket History",
+        params={
+            "fields": json.dumps(["from_status", "to_status", "resolution_note", "changed_at"]),
+            "filters": json.dumps([["ticket", "=", ticket_id]]),
+            "order_by": "changed_at asc",
+            "limit_page_length": 100,
+        },
+    )
+    return {
+        **to_ticket(doc),
+        "description": to_text(doc.get("description")),
+        "history": history,
+    }
+
+class StatusChange(BaseModel):
+    status: Status
+    resolution_note: Annotated[str, StringConstraints(strip_whitespace=True)] = ""
+
+
+NEXT_STATUS = {"Open": "In Progress", "In Progress": "Resolved"}
+
+
+@app.patch("/tickets/{ticket_id}/status")
+def change_status(ticket_id: Annotated[str, Path(pattern=r"^\d+$")], change: StatusChange):
+    current = get_ticket(ticket_id)["status"]
+    if NEXT_STATUS.get(current) != change.status:
+        raise HTTPException(409, f"Cannot change status from {current} to {change.status}")
+    if change.status == "Resolved" and not change.resolution_note:
+        raise HTTPException(422, "Resolution note is required")
+
+    frappe(
+        "POST",
+        "/api/method/campus_change_status",
+        json={
+            "ticket_id": ticket_id,
+            "new_status": change.status,
+            "resolution_note": change.resolution_note,
+        },
+    )
+    return get_ticket(ticket_id)
