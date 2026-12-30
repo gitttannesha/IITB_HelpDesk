@@ -1,9 +1,10 @@
-#!bin/bash
+#!/bin/bash
 
 if [ -d "/home/frappe/frappe-bench/apps/frappe" ]; then
     echo "Bench already exists, skipping init"
     cd frappe-bench
     bench start
+    exit
 else
     echo "Creating new bench..."
 fi
@@ -36,7 +37,7 @@ bench --site helpdesk.localhost install-app telephony
 bench --site helpdesk.localhost install-app helpdesk
 bench --site helpdesk.localhost set-config developer_mode 1
 bench --site helpdesk.localhost set-config mute_emails 1
-bench --site helpdesk.localhost set-config server_script_enabled 1
+bench set-config -g server_script_enabled 1
 bench --site helpdesk.localhost clear-cache
 bench use helpdesk.localhost
 
